@@ -68,6 +68,7 @@ INSTALLED_APPS = [
     'finance',
     'music',
     'media_library',
+    'scheduling',
 ]
 
 # Modelo de Usuário Customizado (essencial definir ANTES do primeiro migrate)

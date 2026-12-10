@@ -3025,6 +3025,22 @@ class AuditEvent(models.Model):
         CARD_LINK_BLOCKED = 'CARD_LINK_BLOCKED', 'Link de carteirinha bloqueado'
         CARD_LINK_REVOKED = 'CARD_LINK_REVOKED', 'Link de carteirinha revogado'
         CARD_LINK_EXPIRED = 'CARD_LINK_EXPIRED', 'Link de carteirinha expirado'
+        # Escalas de serviços (feature 005): sem motivo/PII nos metadados.
+        SCHEDULE_CREATED = 'SCHEDULE_CREATED', 'Escala criada'
+        SCHEDULE_UPDATED = 'SCHEDULE_UPDATED', 'Escala atualizada'
+        SCHEDULE_PUBLISHED = 'SCHEDULE_PUBLISHED', 'Escala publicada'
+        SCHEDULE_CONFIRMED = 'SCHEDULE_CONFIRMED', 'Presença confirmada'
+        SCHEDULE_CONFIRMED_ON_BEHALF = (
+            'SCHEDULE_CONFIRMED_ON_BEHALF',
+            'Presença confirmada pelo líder',
+        )
+        ABSENCE_NOTICED = 'ABSENCE_NOTICED', 'Ausência avisada'
+        COVERAGE_INVITED = 'COVERAGE_INVITED', 'Convite de cobertura enviado'
+        COVERAGE_CLOSED = 'COVERAGE_CLOSED', 'Cobertura encerrada'
+        SCHEDULE_EXPORTED = 'SCHEDULE_EXPORTED', 'Escala exportada'
+        SCHEDULE_SCOPE_CHANGED = 'SCHEDULE_SCOPE_CHANGED', 'Escopo alterado'
+        SCHEDULE_REASON_VIEWED = 'SCHEDULE_REASON_VIEWED', 'Motivo consultado'
+        SCHEDULE_ACCESS_DENIED = 'SCHEDULE_ACCESS_DENIED', 'Acesso a escala negado'
 
     class Result(models.TextChoices):
         SUCCESS = 'SUCCESS', 'Sucesso'
@@ -3036,6 +3052,14 @@ class AuditEvent(models.Model):
         MEMBERSHIP = 'MEMBERSHIP', 'Vínculo'
         CHURCH = 'CHURCH', 'Igreja'
         CARD_LINK = 'CARD_LINK', 'Link de carteirinha'
+        SCHEDULE = 'SCHEDULE', 'Escala'
+        ACTIVITY = 'ACTIVITY', 'Atividade'
+        DEPARTMENT = 'DEPARTMENT', 'Departamento'
+        PARTICIPATION = 'PARTICIPATION', 'Participação'
+        ABSENCE = 'ABSENCE', 'Ausência'
+        COVERAGE = 'COVERAGE', 'Cobertura'
+        SCOPE = 'SCOPE', 'Escopo'
+        EXPORT = 'EXPORT', 'Exportação'
         NONE = 'NONE', 'Nenhum'
 
     created_at = models.DateTimeField(

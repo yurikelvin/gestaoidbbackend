@@ -15,6 +15,7 @@ urlpatterns = [
     path("api/finance/", include("finance.urls")),
     path("api/music/", include("music.urls")),
     path("api/media/", include("media_library.urls")),
+    path("api/scheduling/", include("scheduling.urls")),
 ]
 
 if settings.DEBUG:

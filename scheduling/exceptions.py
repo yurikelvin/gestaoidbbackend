@@ -1,0 +1,94 @@
+"""Erros de negócio do módulo de escalas.
+
+Todos os erros expõem um envelope estável `{"code": ..., "detail": ...}` com
+mensagem calma e acionável, sem PII e sem detalhes internos (Princípio IV).
+"""
+from rest_framework import status
+from rest_framework.exceptions import APIException, ErrorDetail
+
+
+class SchedulingError(APIException):
+    """Base dos erros de negócio; o código é estável para o frontend."""
+
+    status_code = status.HTTP_422_UNPROCESSABLE_ENTITY
+    code = 'scheduling.error'
+    default_message = 'Não foi possível concluir a operação.'
+
+    def __init__(self, detail=None, code=None):
+        self.code = code or type(self).code
+        message = detail if detail is not None else self.default_message
+        super().__init__(detail=message, code=self.code)
+        # O handler padrão do DRF devolve dicts como estão; assim o cliente
+        # recebe tanto o código de máquina quanto a mensagem humana.
+        self.detail = {
+            'code': self.code,
+            'detail': ErrorDetail(message, code=self.code),
+        }
+
+
+class ScopeDenied(SchedulingError):
+    status_code = status.HTTP_403_FORBIDDEN
+    code = 'scheduling.scope_denied'
+    default_message = 'Você não tem acesso a este departamento.'
+
+
+class ActivityDuplicate(SchedulingError):
+    status_code = status.HTTP_409_CONFLICT
+    code = 'scheduling.activity_duplicate'
+    default_message = 'Já existe uma atividade para esta data.'
+
+
+class PositionConflict(SchedulingError):
+    status_code = status.HTTP_409_CONFLICT
+    code = 'scheduling.position_conflict'
+    default_message = 'Esta pessoa já está escalada nesta atividade.'
+
+
+class TimeConflict(SchedulingError):
+    status_code = status.HTTP_409_CONFLICT
+    code = 'scheduling.time_conflict'
+    default_message = 'Esta pessoa já tem outra escala no mesmo horário.'
+
+
+class CompetencyRequired(SchedulingError):
+    status_code = status.HTTP_422_UNPROCESSABLE_ENTITY
+    code = 'scheduling.competency_required'
+    default_message = (
+        'Esta função exige uma competência que a pessoa ainda não possui.'
+    )
+
+
+class ScaleNotPublished(SchedulingError):
+    status_code = status.HTTP_422_UNPROCESSABLE_ENTITY
+    code = 'scheduling.scale_not_published'
+    default_message = 'A escala ainda não foi publicada.'
+
+
+class AbsenceAlreadyOpen(SchedulingError):
+    status_code = status.HTTP_409_CONFLICT
+    code = 'scheduling.absence_already_open'
+    default_message = 'Já existe um aviso de ausência para esta participação.'
+
+
+class CoverageClosed(SchedulingError):
+    status_code = status.HTTP_409_CONFLICT
+    code = 'scheduling.coverage_closed'
+    default_message = 'Esta cobertura já foi encerrada.'
+
+
+class ReasonForbidden(SchedulingError):
+    status_code = status.HTTP_403_FORBIDDEN
+    code = 'scheduling.reason_forbidden'
+    default_message = 'Você não tem permissão para ver este motivo.'
+
+
+class ExportStale(SchedulingError):
+    status_code = status.HTTP_409_CONFLICT
+    code = 'scheduling.export_stale'
+    default_message = 'A exportação está desatualizada. Gere novamente.'
+
+
+class ActiveChurchRequired(SchedulingError):
+    status_code = status.HTTP_400_BAD_REQUEST
+    code = 'scheduling.active_church_required'
+    default_message = 'Selecione uma igreja ativa antes de continuar.'
