@@ -648,6 +648,27 @@ class ActivityServiceRole(models.Model):
         related_name='service_roles',
         verbose_name='Equipe',
     )
+    department = models.ForeignKey(
+        Department,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name='service_roles',
+        verbose_name='Departamento',
+        help_text='Quando a função é exercida pelo departamento como unidade.',
+    )
+    assigned_member = models.ForeignKey(
+        'accounts.Member',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='scheduling_service_role_assignments',
+        verbose_name='Pessoa à frente',
+        help_text=(
+            'Opcional quando a função é exercida por departamento; indica a '
+            'pessoa assignada pelo departamento para estar à frente.'
+        ),
+    )
     manual_name = models.CharField(
         'Nome manual', max_length=150, blank=True, default='',
         help_text='Para pessoa sem cadastro no diretório.',
@@ -669,9 +690,10 @@ class ActivityServiceRole(models.Model):
                 condition=(
                     Q(member__isnull=False)
                     | Q(team__isnull=False)
+                    | Q(department__isnull=False)
                     | ~Q(manual_name='')
                 ),
-                name='sched_service_role_requires_person',
+                name='sched_service_role_requires_target',
             ),
         ]
 

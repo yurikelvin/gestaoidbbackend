@@ -88,6 +88,14 @@ class ExportStale(SchedulingError):
     default_message = 'A exportação está desatualizada. Gere novamente.'
 
 
+class ExportFailed(SchedulingError):
+    status_code = status.HTTP_422_UNPROCESSABLE_ENTITY
+    code = 'scheduling.export_failed'
+    default_message = (
+        'Não foi possível gerar a exportação agora. Tente novamente.'
+    )
+
+
 class ActiveChurchRequired(SchedulingError):
     status_code = status.HTTP_400_BAD_REQUEST
     code = 'scheduling.active_church_required'

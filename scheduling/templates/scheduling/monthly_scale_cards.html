@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <title>Escala de Serviços — {{ month_label }}</title>
+  <style>
+    @page { size: A4; margin: 10mm 9mm 12mm 9mm; }
+    * { box-sizing: border-box; }
+    body {
+      font-family: Helvetica, Arial, sans-serif;
+      color: #1f2937;
+      font-size: 8.5pt;
+      line-height: 1.3;
+    }
+    .page { page-break-after: always; }
+    .page:last-child { page-break-after: auto; }
+    .header { width: 100%; border-collapse: collapse; border-bottom: 2px solid #0f766e; padding-bottom: 2mm; }
+    .header td { vertical-align: middle; padding: 0 0 2mm 0; }
+    .header-left { width: 55%; }
+    .header-right { width: 33%; text-align: right; }
+    .header-qr { width: 12%; text-align: right; }
+    .logo { width: 26mm; max-height: 24mm; }
+    .monogram {
+      display: inline-block; width: 40px; height: 40px;
+      line-height: 40px; text-align: center;
+      background: #0f766e; color: #ffffff;
+      font-weight: bold; font-size: 13pt; border-radius: 6px;
+    }
+    .church { font-size: 10.5pt; font-weight: bold; color: #0f766e; margin-top: 1mm; }
+    .title { font-size: 15pt; font-weight: bold; }
+    .subtitle { color: #4b5563; font-size: 9pt; }
+    .meta { color: #374151; font-size: 7pt; margin-top: 0.5mm; }
+    .official { color: #0f766e; font-size: 6.5pt; word-break: break-all; }
+    .qr { width: 18mm; height: 18mm; }
+    .qr-label { font-size: 5.5pt; color: #6b7280; text-align: right; }
+    .legend { margin: 2mm 0 2mm 0; font-size: 7pt; color: #374151; }
+    .legend span { white-space: nowrap; margin-right: 2mm; }
+    .legend .sep { color: #9ca3af; margin: 0 1mm; }
+    .ok { color: #15803d; font-weight: bold; }
+    .wait { color: #b45309; font-weight: bold; }
+    .open { color: #6b7280; }
+    .special { color: #6d28d9; font-weight: bold; }
+    .week {
+      background: #f1f5f9; border-top: 1px solid #e2e8f0;
+      border-bottom: 1px solid #e2e8f0;
+      color: #475569; font-size: 7pt; font-weight: bold;
+      letter-spacing: 0.4pt; text-transform: uppercase;
+      padding: 1.5mm 2mm; margin: 1mm 0;
+    }
+    .week .dates { color: #64748b; font-weight: normal; margin-left: 2mm; }
+    .program {
+      border-bottom: 1px solid #eef2f5;
+      color: #475569; font-size: 8pt;
+      padding: 1.2mm 2mm;
+    }
+    .program .date { color: #64748b; font-size: 7pt; font-weight: bold; margin-right: 2mm; }
+    .program .muted { color: #6b7280; font-size: 7pt; margin-left: 2mm; }
+    .card {
+      width: 100%; border-collapse: collapse;
+      border: 1px solid #dde4ea; margin: 0 0 3mm 0;
+    }
+    .card td { vertical-align: top; }
+    .date-cell {
+      width: 18mm; border-right: 1px solid #eef2f5;
+      text-align: center; padding: 2.5mm 1mm;
+    }
+    .day { font-size: 20pt; font-weight: bold; line-height: 1; }
+    .weekday { color: #64748b; font-size: 6pt; font-weight: bold; letter-spacing: 0.4pt; margin-top: 1mm; }
+    .time { color: #4b5563; font-size: 7pt; font-weight: bold; margin-top: 1mm; }
+    .card-body { padding: 2mm 3mm 2.5mm 3mm; }
+    .card-title { font-size: 11pt; font-weight: bold; line-height: 1.15; }
+    .status { font-size: 7pt; font-weight: bold; margin-top: 1mm; }
+    .status.ready { color: #15803d; }
+    .status.open_slots { color: #b45309; }
+    .status.pending_confirmation { color: #b45309; }
+    .status.no_scale { color: #6b7280; }
+    .status.cancelled { color: #b91c1c; }
+    .card-inner { width: 100%; border-collapse: collapse; border-top: 1px solid #eef2f5; margin-top: 1.5mm; }
+    .card-inner td { padding: 1.5mm 0 0 0; }
+    .roles-cell { width: 37%; padding-right: 3mm !important; border-right: 1px solid #eef2f5; }
+    .depts-cell { width: 63%; padding-left: 3mm !important; }
+    .block-label { color: #6b7280; font-size: 6pt; font-weight: bold; letter-spacing: 0.3pt; text-transform: uppercase; margin-bottom: 1mm; }
+    .roles { width: 100%; border-collapse: collapse; }
+    .roles td { padding: 0.5mm 0; vertical-align: top; }
+    .role-label { color: #6b7280; font-size: 6pt; font-weight: bold; letter-spacing: 0.2pt; text-transform: uppercase; width: 20mm; }
+    .role-value { font-size: 7.5pt; }
+    .muted-note { color: #6b7280; font-size: 6.5pt; }
+    .dept-tag {
+      display: inline-block; border: 1px solid #99d6cd;
+      background: #eefaf7; color: #0f766e;
+      font-size: 5.8pt; font-weight: bold; letter-spacing: 0.2pt;
+      padding: 0.3mm 1mm; text-transform: uppercase;
+    }
+    .dept-columns { width: 100%; border-collapse: collapse; }
+    .dept-columns td { width: 50%; vertical-align: top; padding: 0 2mm 0 0; }
+    .dept-columns td + td { padding: 0 0 0 2mm; border-left: 1px solid #eef2f5; }
+    .dept-name { color: #0f766e; font-size: 6.5pt; font-weight: bold; letter-spacing: 0.2pt; text-transform: uppercase; margin-top: 1mm; }
+    .function { color: #6b7280; font-size: 5.8pt; font-weight: bold; letter-spacing: 0.2pt; text-transform: uppercase; margin-top: 0.8mm; }
+    .person { font-size: 7.5pt; line-height: 1.25; margin: 0.3mm 0; }
+    .person .pending { color: #b45309; font-size: 6.2pt; }
+    .open-slot {
+      display: inline-block; border: 1px dashed #9ca3af;
+      color: #6b7280; font-size: 6pt; font-weight: bold;
+      padding: 0.3mm 1mm; margin: 0.4mm 0;
+    }
+    .empty { padding: 8mm; border: 1px dashed #9ca3af; color: #4b5563; text-align: center; }
+    .footer { border-top: 1px solid #d1d5db; margin-top: 2mm; padding-top: 1.5mm; }
+    .footer table { width: 100%; border-collapse: collapse; }
+    .footer td { font-size: 6.5pt; color: #4b5563; vertical-align: top; padding: 0; }
+    .footer .page { text-align: right; white-space: nowrap; }
+    .verse {
+      margin-top: 2mm; padding: 2mm 3mm;
+      border-left: 2px solid #0f766e; background: #f0fdfa;
+      font-style: italic; font-size: 7.5pt;
+    }
+    .verse .reference { font-style: normal; font-weight: bold; }
+  </style>
+</head>
+<body>
+{% for page in pages %}
+  <div class="page">
+    <table class="header"><tr>
+      <td class="header-left">
+        {% if logo_src %}
+          <img class="logo" src="{{ logo_src }}" alt="Logo da igreja">
+        {% else %}
+          <div class="monogram">{{ church_initials }}</div>
+        {% endif %}
+        <div class="church">{{ church.name }}</div>
+      </td>
+      <td class="header-right">
+        <div class="title">Escala de Serviços</div>
+        <div class="subtitle">{{ month_label }}</div>
+        <div class="meta">Versão {{ version }} · Atualizado em {{ updated_at_label }}</div>
+        <div class="official">Versão oficial: {{ official_url }}</div>
+      </td>
+      <td class="header-qr">
+        <img class="qr" src="{{ qr_url }}" alt="QR da escala oficial">
+        <div class="qr-label">Aponte para a escala</div>
+      </td>
+    </tr></table>
+
+    <div class="legend">
+      <span class="ok">✓ Nome sem marca = confirmada</span><span class="sep">·</span>
+      <span class="wait">Aguardando confirmação</span><span class="sep">·</span>
+      <span class="open">+ Vaga aberta</span><span class="sep">·</span>
+      <span class="special">★ Evento</span>
+    </div>
+
+    {% if page.week_label %}
+      <div class="week">
+        {{ page.week_label }}<span class="dates">· {{ page.week_dates }}{% if page.continuation %} · continuação{% endif %}</span>
+      </div>
+    {% endif %}
+
+    {% for activity in page.program %}
+      <div class="program">
+        <span class="date">{{ activity.date_label }}{% if activity.time_label %} · {{ activity.time_label }}{% endif %}</span>
+        <strong>{{ activity.title }}</strong>
+        <span class="muted">Não precisa de escala</span>
+      </div>
+    {% endfor %}
+
+    {% for card in page.cards %}
+      <table class="card"><tr>
+        <td class="date-cell">
+          <div class="day">{{ card.activity.date|slice:"8:10" }}</div>
+          <div class="weekday">{{ card.activity.date_label|slice:":3" }}</div>
+          <div class="time">{{ card.activity.time_label }}</div>
+        </td>
+        <td class="card-body">
+          <div class="card-title">{{ card.activity.title }}</div>
+          <div class="status {{ card.status.key }}">{{ card.status.label }}{% if card.status.special %} · Evento{% endif %}</div>
+
+          <table class="card-inner"><tr>
+            <td class="roles-cell">
+              <div class="block-label">Funções de culto</div>
+              {% if card.roles %}
+                <table class="roles">
+                  {% for role in card.roles %}
+                    <tr>
+                      <td class="role-label">{{ role.label }}</td>
+                      <td class="role-value">
+                        {% if role.department %}
+                          <span class="dept-tag">{{ role.department }}</span>{% if role.person %} {{ role.person }}{% endif %}
+                        {% else %}
+                          {{ role.person }}
+                        {% endif %}
+                      </td>
+                    </tr>
+                  {% endfor %}
+                </table>
+              {% else %}
+                <div class="muted-note">Sem funções de culto definidas.</div>
+              {% endif %}
+            </td>
+            <td class="depts-cell">
+              <div class="block-label">Equipes por departamento</div>
+              <table class="dept-columns"><tr>
+                {% for column in card.columns %}
+                  <td class="dept-column">
+                    {% for department in column %}
+                      <div class="dept-name">{{ department.name }}</div>
+                      {% for position in department.positions %}
+                        <div class="function">{{ position.function }}{% if position.team %} · {{ position.team }}{% endif %}</div>
+                        {% for person in position.people %}
+                          <div class="person">• {{ person.name }}{% if person.display_state == 'PENDING' %}<span class="pending"> · aguardando confirmação</span>{% endif %}</div>
+                        {% endfor %}
+                        {% for _ in position.open_range %}<div class="open-slot">+ Vaga aberta</div>{% endfor %}
+                      {% endfor %}
+                    {% endfor %}
+                  </td>
+                {% endfor %}
+              </tr></table>
+            </td>
+          </tr></table>
+        </td>
+      </tr></table>
+    {% endfor %}
+
+    {% if not page.program and not page.cards %}
+      <div class="empty">Nenhuma atividade cadastrada neste mês.</div>
+    {% endif %}
+
+    <div class="footer">
+      <table><tr>
+        <td>
+          {% if footer_message %}{{ footer_message }}{% endif %}
+          {% if contact_text %}{% if footer_message %} · {% endif %}{{ contact_text }}{% endif %}
+          <br>Versão {{ version }} · {{ official_url }}
+        </td>
+        <td class="page">Página {{ page.number }} de {{ page.total }}</td>
+      </tr></table>
+    </div>
+
+    {% if forloop.last and verse %}
+      <div class="verse">
+        “{{ verse }}” <span class="reference">{{ verse_reference }}{% if verse_translation %} · {{ verse_translation }}{% endif %}</span>
+      </div>
+    {% endif %}
+  </div>
+{% endfor %}
+</body>
+</html>

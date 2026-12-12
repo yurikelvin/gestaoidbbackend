@@ -8,9 +8,11 @@ from accounts.models import Church, Member
 
 from scheduling.models import (
     Activity,
+    ActivityServiceRole,
     Collaborator,
     Department,
     Participation,
+    Scale,
     SchedulingSettings,
     Team,
 )
@@ -20,6 +22,12 @@ from scheduling.tests.factories import make_scheduling_church
 class SeedSchedulingDemoCommandTests(TestCase):
     def setUp(self):
         self.church = make_scheduling_church('Igreja Seed Fictícia')
+
+    def tearDown(self):
+        self.church.refresh_from_db()
+        if self.church.logo:
+            self.church.logo.delete(save=False)
+        super().tearDown()
 
     def _seed(self):
         output = StringIO()
@@ -49,8 +57,79 @@ class SeedSchedulingDemoCommandTests(TestCase):
         self.assertTrue(Participation.objects.filter(
             scale__activity__church=self.church,
         ).exists())
+        self.assertTrue(
+            Department.objects.filter(
+                church=self.church, name='Louvor',
+            ).exists(),
+        )
+        first_activity = Activity.objects.get(
+            church=self.church, title='Culto da Manhã',
+        )
+        self.assertGreaterEqual(
+            first_activity.positions.values('department').distinct().count(),
+            4,
+        )
+        scale = first_activity.scale
+        self.assertEqual(scale.status, Scale.Status.PUBLISHED)
+        self.assertGreaterEqual(scale.version, 1)
         self.assertNotIn('cpf', output.lower())
         self.assertNotIn('telefone', output.lower())
+
+    def test_seed_attaches_demo_logo_when_church_has_none(self):
+        self.assertFalse(self.church.logo)
+        self._seed()
+
+        self.church.refresh_from_db()
+        self.assertTrue(self.church.logo)
+        self.assertIn('idbcen-demo-logo', self.church.logo.name)
+
+    def test_seed_configures_fictional_verse_and_service_roles(self):
+        self._seed()
+
+        settings = SchedulingSettings.objects.get(church=self.church)
+        self.assertTrue(settings.verse)
+        self.assertTrue(settings.verse_reference)
+        self.assertTrue(settings.verse_translation)
+        first_activity = Activity.objects.get(
+            church=self.church, title='Culto da Manhã',
+        )
+        roles = {
+            role.name: role
+            for role in ActivityServiceRole.objects.filter(
+                activity=first_activity,
+            )
+        }
+        self.assertEqual(
+            set(roles), {'Dirigente do culto', 'Preletor', 'Ofertório'},
+        )
+        self.assertIsNotNone(roles['Dirigente do culto'].department_id)
+        self.assertEqual(roles['Dirigente do culto'].department.name, 'Missões')
+        self.assertIsNotNone(
+            roles['Dirigente do culto'].assigned_member_id,
+        )
+        self.assertIsNone(roles['Dirigente do culto'].member_id)
+        self.assertTrue(roles['Preletor'].manual_name)
+        self.assertTrue(
+            roles['Ofertório'].member_id or roles['Ofertório'].team_id,
+        )
+
+        night = Activity.objects.get(
+            church=self.church, title='Culto da Noite',
+        )
+        night_role = ActivityServiceRole.objects.get(
+            activity=night, name='Dirigente do culto',
+        )
+        self.assertEqual(night_role.department.name, 'Mocidade')
+        self.assertIsNone(night_role.assigned_member_id)
+
+        conference = Activity.objects.get(
+            church=self.church, title='Conferência Fictícia',
+        )
+        conference_role = ActivityServiceRole.objects.get(
+            activity=conference, name='Dirigente do culto',
+        )
+        self.assertIsNotNone(conference_role.member_id)
+        self.assertIsNone(conference_role.department_id)
 
     def test_seed_is_idempotent(self):
         self._seed()
@@ -60,6 +139,9 @@ class SeedSchedulingDemoCommandTests(TestCase):
             Team.objects.filter(department__church=self.church).count(),
             Collaborator.objects.filter(department__church=self.church).count(),
             Participation.objects.filter(scale__activity__church=self.church).count(),
+            ActivityServiceRole.objects.filter(
+                activity__church=self.church,
+            ).count(),
         )
 
         self._seed()
@@ -73,6 +155,9 @@ class SeedSchedulingDemoCommandTests(TestCase):
                 Collaborator.objects.filter(department__church=self.church).count(),
                 Participation.objects.filter(
                     scale__activity__church=self.church,
+                ).count(),
+                ActivityServiceRole.objects.filter(
+                    activity__church=self.church,
                 ).count(),
             ),
         )

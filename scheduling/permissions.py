@@ -6,19 +6,30 @@ Nenhuma consulta cruza igrejas: o escopo é sempre resolvido na igreja ativa.
 """
 from django.db.models import Q
 
-from accounts.models import ChurchMembership
+from accounts.models import AuditEvent, ChurchMembership
 from accounts.permissions import is_admin
 
 from scheduling.exceptions import ScopeDenied
 from scheduling.models import (
+    Activity,
     Department,
     DepartmentRole,
     SchedulingSettings,
     SectorRole,
 )
+from scheduling.services import audit
 from scheduling.services.audit import record_scope_denied
 
 CHURCH_READ_ROLES = frozenset({
+    ChurchMembership.Role.PASTOR,
+    ChurchMembership.Role.ADMIN_TECNICO,
+    ChurchMembership.Role.SECRETARIA,
+})
+
+# Manter a programação da igreja (criar/editar/cancelar atividade) é papel da
+# secretaria/pastorado e do Admin Técnico, além do ADMIN. Liderança de
+# departamento só opera atividades dos seus próprios departamentos.
+CHURCH_ACTIVITY_MANAGER_ROLES = frozenset({
     ChurchMembership.Role.PASTOR,
     ChurchMembership.Role.ADMIN_TECNICO,
     ChurchMembership.Role.SECRETARIA,
@@ -138,3 +149,129 @@ def can_view_reason(user, absence_notice):
     return get_manageable_departments(user, church).filter(
         pk=department.pk,
     ).exists()
+
+
+def can_read_church(user, church=None):
+    """Leitura da visão ampla da igreja (lista e export da igreja inteira)."""
+    church = _active_church(user, church)
+    if church is None or user is None or not user.is_authenticated:
+        return False
+    if is_admin(user):
+        return True
+    return user.get_role_for(church) in CHURCH_READ_ROLES
+
+
+def can_manage_church_activities(user, church=None):
+    """Quem pode criar/editar/cancelar a programação da igreja."""
+    church = _active_church(user, church)
+    if church is None or user is None or not user.is_authenticated:
+        return False
+    if is_admin(user):
+        return True
+    return user.get_role_for(church) in CHURCH_ACTIVITY_MANAGER_ROLES
+
+
+def get_visible_activity_queryset(user, church, queryset=None):
+    """Atividades legíveis: igreja inteira para papéis de leitura; escopo
+    departamental para a liderança; programação sem escala sem vínculo é da
+    igreja e continua visível para quem lê o calendário."""
+    queryset = queryset if queryset is not None else Activity.objects.all()
+    queryset = queryset.filter(church=church)
+    if can_read_church(user, church):
+        return queryset
+    departments = get_visible_departments(user, church)
+    if not departments.exists():
+        # Sem papel de igreja e sem escopo departamental não há leitura da
+        # programação, nem mesmo das atividades sem escala.
+        return queryset.none()
+    return queryset.filter(
+        Q(departments__department__in=departments)
+        | Q(positions__department__in=departments)
+        | Q(
+            departments__isnull=True,
+            positions__isnull=True,
+            requires_scale=False,
+        )
+    ).distinct()
+
+
+def _record_activity_denied(user, activity, request=None):
+    audit.record_event(
+        action=AuditEvent.Action.SCHEDULE_ACCESS_DENIED,
+        result=AuditEvent.Result.DENIED,
+        actor=user,
+        church=activity.church if activity is not None else None,
+        entity_type=AuditEvent.EntityType.ACTIVITY,
+        entity_id=getattr(activity, 'pk', None),
+        metadata={'reason_code': 'scope_denied'},
+        request=request,
+    )
+
+
+def require_activity_read(user, activity, request=None):
+    """Leitura de uma atividade específica; 403 auditado fora do escopo."""
+    if activity is None:
+        raise ScopeDenied()
+    active_church = _active_church(user)
+    allowed = (
+        active_church is not None
+        and activity.church_id == active_church.id
+        and get_visible_activity_queryset(
+            user, active_church, Activity.objects.filter(pk=activity.pk),
+        ).exists()
+    )
+    if not allowed:
+        _record_activity_denied(user, activity, request)
+        raise ScopeDenied()
+    return True
+
+
+def require_activity_manage(user, activity, request=None):
+    """Edição/cancelamento de uma atividade; exige papel da igreja ou escopo."""
+    if activity is None:
+        raise ScopeDenied()
+    active_church = _active_church(user)
+    allowed = (
+        active_church is not None
+        and activity.church_id == active_church.id
+        and can_manage_church_activities(user, active_church)
+    )
+    if not allowed and active_church is not None:
+        manageable = get_manageable_departments(user, active_church)
+        allowed = (
+            activity.departments.filter(
+                department__in=manageable,
+            ).exists()
+            or activity.positions.filter(
+                department__in=manageable,
+            ).exists()
+        )
+    if not allowed:
+        _record_activity_denied(user, activity, request)
+        raise ScopeDenied()
+    return True
+
+
+def require_create_activity(user, church, departments=(), request=None):
+    """Permissão de criação; liderança só cria dentro do próprio escopo."""
+    if can_manage_church_activities(user, church):
+        return True
+    departments = list(departments or [])
+    manageable = get_manageable_departments(user, church)
+    allowed = bool(departments) and all(
+        department.church_id == church.id
+        and manageable.filter(pk=department.pk).exists()
+        for department in departments
+    )
+    if not allowed:
+        audit.record_event(
+            action=AuditEvent.Action.SCHEDULE_ACCESS_DENIED,
+            result=AuditEvent.Result.DENIED,
+            actor=user,
+            church=church,
+            entity_type=AuditEvent.EntityType.ACTIVITY,
+            metadata={'reason_code': 'scope_denied'},
+            request=request,
+        )
+        raise ScopeDenied()
+    return True
